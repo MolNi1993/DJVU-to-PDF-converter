@@ -1,0 +1,71 @@
+plugins { id 'com.android.application' }
+
+// Release signing (optional). The key is not part of the sources: put it into signing/ with a properties file
+// (storeFile relative to signing/, storePassword, keyAlias, keyPassword) or use the environment variables
+// FOLIO_KEYSTORE, FOLIO_STORE_PASS and FOLIO_KEY_ALIAS. Without a key, release APKs stay unsigned.
+def signingProps = { String name ->
+    def props = new Properties()
+    def f = rootProject.file("signing/${name}.properties")
+    if (f.exists()) f.withReader('UTF-8') { props.load(it) }
+    props
+}
+def githubProps = signingProps('github')
+def githubStore = githubProps.getProperty('storeFile') ? rootProject.file('signing/' + githubProps.getProperty('storeFile')) :
+        (System.getenv('FOLIO_KEYSTORE') ? file(System.getenv('FOLIO_KEYSTORE')) : null)
+
+android {
+    namespace 'de.folio.djvupdf'
+    compileSdk 35
+    testBuildType 'release'
+    bundle { language { enableSplit = false } }
+    ndkVersion '27.2.12479018'
+    buildFeatures { buildConfig true; resValues true }
+    defaultConfig {
+        minSdk 29
+        targetSdk 35
+        versionCode 3
+        versionName '3.0'
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON' } }
+        testInstrumentationRunner 'de.folio.djvupdf.ConversionProbe'
+    }
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    dependenciesInfo { includeInApk false; includeInBundle false }
+
+    signingConfigs {
+        if (githubStore != null && githubStore.exists()) {
+            github {
+                storeFile githubStore
+                storeType 'PKCS12'
+                storePassword githubProps.getProperty('storePassword', System.getenv('FOLIO_STORE_PASS'))
+                keyAlias githubProps.getProperty('keyAlias', System.getenv('FOLIO_KEY_ALIAS') ?: 'djvutopdf')
+                keyPassword githubProps.getProperty('keyPassword', System.getenv('FOLIO_STORE_PASS'))
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    flavorDimensions 'edition'
+    productFlavors {
+        // Public edition: English on first start, followed by a language selection screen.
+        github {
+            dimension 'edition'
+            applicationId 'app.djvutopdf'
+            resValue 'string', 'app_name', 'DJVU → PDF'
+            buildConfigField 'String', 'DEFAULT_LANGUAGE', '"en"'
+            buildConfigField 'boolean', 'LANGUAGE_PICKER', 'true'
+            if (signingConfigs.findByName('github')) signingConfig signingConfigs.github
+        }
+    }
+
+    testOptions { unitTests { includeAndroidResources = true; all { systemProperty 'readmeScreenshots', project.findProperty('readmeScreenshots') ?: 'false'; systemProperty 'screenshotDir', "${rootProject.projectDir}/build/screenshots"; maxHeapSize = '2g'
+        // Maven Central may answer "429 Too Many Requests": ROBOLECTRIC_REPO=https://maven-central.storage-download.googleapis.com/maven2/
+        if (System.getenv('ROBOLECTRIC_REPO')) systemProperty 'robolectric.dependency.repo.url', System.getenv('ROBOLECTRIC_REPO') } } }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}

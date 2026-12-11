@@ -1,0 +1,16 @@
+# Desktop build of the conversion core for testing (Linux/macOS):
+#   cmake -S tools/desktop -B build-desktop -G Ninja -DCMAKE_BUILD_TYPE=Release && ninja -C build-desktop
+cmake_minimum_required(VERSION 3.16)
+project(folio_desktop LANGUAGES C CXX)
+set(CPP ${CMAKE_CURRENT_SOURCE_DIR}/../../app/src/main/cpp)
+file(GLOB jpeg_sources ${CPP}/jpeg/*.c)
+add_library(ijg STATIC ${jpeg_sources})
+target_include_directories(ijg PUBLIC ${CPP}/jpeg)
+file(GLOB djvu_sources ${CPP}/libdjvu/*.cpp)
+add_executable(folio-cli cli.cpp ${CPP}/converter.cpp ${CPP}/g4.cpp ${CPP}/jpegenc.cpp ${CPP}/pdfwriter.cpp ${djvu_sources})
+target_compile_features(folio-cli PRIVATE cxx_std_17)
+target_compile_definitions(folio-cli PRIVATE HAVE_CONFIG_H=1 DIR_DATADIR="/")
+target_include_directories(folio-cli PRIVATE ${CPP} ${CPP}/libdjvu)
+find_package(Threads REQUIRED)
+find_package(ZLIB REQUIRED)
+target_link_libraries(folio-cli PRIVATE ijg ZLIB::ZLIB Threads::Threads)

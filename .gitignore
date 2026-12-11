@@ -1,0 +1,25 @@
+# Build output and caches
+build/
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+captures/
+*.apk
+*.aab
+*.ap_
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Local machine settings
+local.properties
+
+# Signing keys (never publish)
+signing/
+*.jks
+*.keystore
+*.p12
